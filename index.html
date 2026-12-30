@@ -317,7 +317,10 @@ function openModal(id) { document.getElementById(id).classList.add('open'); }
 
 function diasParaVencer(fecha) {
   if (!fecha) return 9999;
-  const f = new Date(fecha + 'T00:00:00');
+  const s = String(fecha).trim();
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  const f = m ? new Date(m[1] + 'T00:00:00') : new Date(s);
+  if (isNaN(f)) return 9999;
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   return Math.ceil((f - hoy) / 86400000);
 }
@@ -392,27 +395,33 @@ function fillSelects() {
 function renderAlertas() {
   const alertas = [];
   DB.inventario.forEach(p => {
+    const stock = Number(p.stock) || 0;
     const d = diasParaVencer(p.vencimiento);
-    if (d <= 183) alertas.push(`<div class="alert-item"><b>VENCE EN ${d < 0 ? 'VENCIDO' : d + ' días'}:</b> ${p.nombre} (Fecha: ${p.vencimiento})</div>`);
-    if (Number(p.stock) <= Number(p.stockMin || 5)) alertas.push(`<div class="alert-item alert-stock"><b>STOCK BAJO:</b> ${p.nombre} — Quedan ${p.stock} (Mín: ${p.stockMin||5})</div>`);
+    if (stock > 0 && d <= 180) {
+      alertas.push(`<div class="alert-item"><b>${d <= 0 ? 'VENCIDO' : 'VENCE EN ' + d + ' DÍAS'}:</b> ${p.nombre} (${stock} und · ${p.vencimiento})</div>`);
+    }
+    if (stock <= Number(p.stockMin || 5)) {
+      alertas.push(`<div class="alert-item alert-stock"><b>STOCK BAJO:</b> ${p.nombre} — ${stock} und (Mín: ${p.stockMin||5})</div>`);
+    }
   });
   document.getElementById('alertCount').textContent = alertas.length;
-  document.getElementById('alertList').innerHTML = alertas.length ? alertas.join('') : '<p style="margin-top:12px;color:var(--primary)">Todo al día, sin alertas.</p>';
+  document.getElementById('alertList').innerHTML = alertas.length ? alertas.join('') : '<p style="margin-top:12px;color:var(--primary)">Sin alertas.</p>';
 }
 
 function renderPOS() {
   const q = document.getElementById('posSearch').value.toLowerCase();
   const list = DB.inventario.filter(p => String(p.nombre).toLowerCase().includes(q));
   document.getElementById('posGrid').innerHTML = list.map(p => {
+    const stock = Number(p.stock) || 0;
     const d = diasParaVencer(p.vencimiento);
-    const expTxt = d <= 183 ? `<span class="exp-red">Vence: ${p.vencimiento}</span>` : '';
+    const expTxt = (stock > 0 && d <= 180) ? `<span class="exp-red">${d <= 0 ? 'Vencido' : 'Vence en ' + d + 'd'}</span>` : '';
     const webTag = (String(p.visibleWeb).toLowerCase() === 'si' || p.visibleWeb === true) ? '' : `<span class="badge b-priv">Privado</span>`;
     const imgSrc = fixImgUrl(p.imagen);
     return `<div class="prod-item" onclick='addToCart("${p.id}")'>
       ${imgSrc ? `<img src="${imgSrc}" onerror="this.style.display='none'">` : `<div style="height:95px;background:#EFECE3;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:700;color:var(--primary-d)">SN</div>`}
       <b style="font-size:.86rem">${p.nombre}</b>
       <span class="price">${fmt(p.precio)}</span>
-      <small style="color:var(--muted)">Stock: ${p.stock} ${webTag}</small>
+      <small style="color:var(--muted)">Stock: ${stock} ${webTag}</small>
       ${expTxt}
     </div>`;
   }).join('');
@@ -465,13 +474,14 @@ async function finalizarVenta() {
 
 function renderInv() {
   const rows = DB.inventario.map(p => {
+    const stock = Number(p.stock) || 0;
     const d = diasParaVencer(p.vencimiento);
-    const vClass = d <= 183 ? 'exp-red' : '';
+    const vClass = (stock > 0 && d <= 180) ? 'exp-red' : '';
     const web = (String(p.visibleWeb).toLowerCase()==='si'||p.visibleWeb===true) ? 'Web' : 'Privado';
     return `<tr>
       <td><b>${p.nombre}</b><br><small>${p.categoria||''} · ${p.etiqueta||''}</small></td>
       <td>${p.proveedor||''}</td><td>${fmt(p.costo)}</td><td>${fmt(p.precio)}</td>
-      <td style="${Number(p.stock)<=Number(p.stockMin||5)?'color:var(--warn);font-weight:700':''}">${p.stock}</td>
+      <td style="${stock<=Number(p.stockMin||5)?'color:var(--warn);font-weight:700':''}">${stock}</td>
       <td class="${vClass}">${p.vencimiento||'-'}</td>
       <td><span class="badge ${web==='Web'?'b-dest':'b-priv'}">${web}</span></td>
       <td>
