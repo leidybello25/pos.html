@@ -179,6 +179,7 @@
         <div><label>Vencimiento</label><input id="pVenc" type="date"></div>
       </div>
       <div class="row">
+        <div><label>Registro INVIMA</label><input id="pInvima" placeholder="Ej. RSA-0012345-2024"></div>
         <div><label>Subir foto desde PC</label><input id="pFile" type="file" accept="image/*" onchange="previewFile(this)"></div>
         <div><label>O URL Imagen</label><input id="pImg" placeholder="https://..."></div>
         <div><label>Visibilidad</label>
@@ -325,6 +326,13 @@ function diasParaVencer(fecha) {
   return Math.ceil((f - hoy) / 86400000);
 }
 
+function getInvima(p) {
+  if (p.invima) return String(p.invima).trim();
+  const n = String(p.notas || '');
+  const m = n.match(/INVIMA:\s*([^\n|]+)/i);
+  return m ? m[1].trim() : '';
+}
+
 function previewFile(input) {
   const file = input.files && input.files[0];
   if (!file) return;
@@ -417,11 +425,13 @@ function renderPOS() {
     const expTxt = (stock > 0 && d <= 180) ? `<span class="exp-red">${d <= 0 ? 'Vencido' : 'Vence en ' + d + 'd'}</span>` : '';
     const webTag = (String(p.visibleWeb).toLowerCase() === 'si' || p.visibleWeb === true) ? '' : `<span class="badge b-priv">Privado</span>`;
     const imgSrc = fixImgUrl(p.imagen);
+    const inv = getInvima(p);
     return `<div class="prod-item" onclick='addToCart("${p.id}")'>
       ${imgSrc ? `<img src="${imgSrc}" onerror="this.style.display='none'">` : `<div style="height:95px;background:#EFECE3;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:700;color:var(--primary-d)">SN</div>`}
       <b style="font-size:.86rem">${p.nombre}</b>
       <span class="price">${fmt(p.precio)}</span>
       <small style="color:var(--muted)">Stock: ${stock} ${webTag}</small>
+      ${inv ? `<small style="color:var(--primary-d);font-weight:600">INVIMA: ${inv}</small>` : ''}
       ${expTxt}
     </div>`;
   }).join('');
@@ -478,8 +488,10 @@ function renderInv() {
     const d = diasParaVencer(p.vencimiento);
     const vClass = (stock > 0 && d <= 180) ? 'exp-red' : '';
     const web = (String(p.visibleWeb).toLowerCase()==='si'||p.visibleWeb===true) ? 'Web' : 'Privado';
+    const inv = getInvima(p);
     return `<tr>
       <td><b>${p.nombre}</b><br><small>${p.categoria||''} · ${p.etiqueta||''}</small></td>
+      <td>${inv || '-'}</td>
       <td>${p.proveedor||''}</td><td>${fmt(p.costo)}</td><td>${fmt(p.precio)}</td>
       <td style="${stock<=Number(p.stockMin||5)?'color:var(--warn);font-weight:700':''}">${stock}</td>
       <td class="${vClass}">${p.vencimiento||'-'}</td>
@@ -490,7 +502,7 @@ function renderInv() {
       </td>
     </tr>`;
   }).join('');
-  document.getElementById('invTable').innerHTML = `<tr><th>Producto</th><th>Proveedor</th><th>Costo</th><th>Precio</th><th>Stock</th><th>Vence</th><th>Vista</th><th></th></tr>${rows}`;
+  document.getElementById('invTable').innerHTML = `<tr><th>Producto</th><th>INVIMA</th><th>Proveedor</th><th>Costo</th><th>Precio</th><th>Stock</th><th>Vence</th><th>Vista</th><th></th></tr>${rows}`;
 }
 
 function editProd(id) {
@@ -506,6 +518,7 @@ function editProd(id) {
   document.getElementById('pStock').value = p.stock;
   document.getElementById('pMin').value = p.stockMin||5;
   document.getElementById('pVenc').value = p.vencimiento||'';
+  document.getElementById('pInvima').value = getInvima(p);
   document.getElementById('pImg').value = p.imagen||'';
   document.getElementById('pFile').value = '';
   IMG_UPLOAD = { base64:'', mime:'' };
@@ -526,6 +539,7 @@ function limpiarFormProd() {
 async function guardarProducto() {
   const nombre = document.getElementById('pNombre').value.trim();
   if (!nombre) return alert('Falta el nombre');
+  const invima = document.getElementById('pInvima').value.trim();
   const btn = document.getElementById('btnSaveProd');
   btn.disabled = true; btn.textContent = 'Guardando...';
   try {
@@ -535,6 +549,7 @@ async function guardarProducto() {
       etiqueta: document.getElementById('pEtiq').value, costo: document.getElementById('pCosto').value,
       precio: document.getElementById('pPrecio').value, stock: document.getElementById('pStock').value,
       stockMin: document.getElementById('pMin').value, vencimiento: document.getElementById('pVenc').value,
+      invima, notas: invima ? 'INVIMA: ' + invima : '',
       imagen: fixImgUrl(document.getElementById('pImg').value),
       imagenBase64: IMG_UPLOAD.base64, imagenMime: IMG_UPLOAD.mime,
       visibleWeb: document.getElementById('pWeb').value==='true'
@@ -654,3 +669,4 @@ cargarTodo();
 </script>
 </body>
 </html>
+
