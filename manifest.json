@@ -7,7 +7,7 @@
   "background_color": "#F6F3EB",
   "theme_color": "#4F7D6B",
   "icons": [
-    { "src": "./tienda.jpg", "sizes": "192x192", "type": "image/jpeg" },
-    { "src": "./tienda.jpg", "sizes": "512x512", "type": "image/jpeg" }
+    { "src": "./pos-icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./pos-icon.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
