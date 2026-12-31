@@ -1,6 +1,6 @@
-const CACHE = 'salud-natural-pos-v1';
+const CACHE = 'salud-natural-pos-v2';
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./pos.html', './pos-manifest.json', './tienda.jpg']).catch(() => {})));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './pos-manifest.json', './pos-icon.png']).catch(() => {})));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
