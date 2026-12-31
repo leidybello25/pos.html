@@ -155,6 +155,19 @@
 
   <section id="inv" class="tab">
     <div class="card">
+      <h3>Carga Masiva de Inventario (CSV)</h3>
+      <small style="color:var(--muted);display:block;margin-top:4px">
+        Columnas: <b>codigo, nombre, categoria, proveedor, etiqueta, costo, precio, stock, stockMin, vencimiento, invima, imagen, visibleWeb</b> (usa coma o punto y coma).
+      </small>
+      <div class="row" style="align-items:end">
+        <div><label>Seleccionar archivo .csv</label><input id="csvFile" type="file" accept=".csv"></div>
+        <div><button class="btn" id="btnCsvImport" onclick="importarCSV()">Importar CSV</button></div>
+        <div><button class="btn btn-accent" onclick="descargarPlantillaCSV()">Descargar plantilla CSV</button></div>
+      </div>
+      <div id="csvStatus" style="margin-top:8px;font-size:.86rem;color:var(--primary-d);font-weight:600"></div>
+    </div>
+
+    <div class="card">
       <h3>Agregar / Editar Producto</h3>
       <input type="hidden" id="pId">
       <div class="row">
@@ -444,6 +457,77 @@ async function toggleCam(ctx){
   });
 }
 
+function descargarPlantillaCSV(){
+  const header = 'codigo,nombre,categoria,proveedor,etiqueta,costo,precio,stock,stockMin,vencimiento,invima,imagen,visibleWeb\n';
+  const sample = '7701234567890,Moringa en Capsulas x90,Suplementos,NaturVida,Mas vendido,20000,38000,15,5,2027-06-30,RSA-0012345-2024,,true\n';
+  const blob = new Blob([header + sample], { type:'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'plantilla_inventario_salud_al_natural.csv';
+  a.click();
+}
+
+function parseCSVLine(line, sep){
+  const out = []; let cur = '', inQ = false;
+  for(let i = 0; i < line.length; i++){
+    const ch = line[i];
+    if(ch === '"'){ inQ = !inQ; continue; }
+    if(ch === sep && !inQ){ out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+async function importarCSV(){
+  const file = csvFile.files && csvFile.files[0];
+  if(!file) return alert('Selecciona un archivo .csv');
+  const btn = btnCsvImport;
+  btn.disabled = true; btn.textContent = 'Importando...';
+  csvStatus.textContent = 'Leyendo archivo...';
+  try{
+    const text = (await file.text()).replace(/^\uFEFF/, '');
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    if(lines.length < 2) throw new Error('El archivo no tiene filas de productos.');
+    const sep = lines[0].includes(';') ? ';' : ',';
+    const headers = parseCSVLine(lines[0], sep).map(h => h.toLowerCase().trim());
+    const idx = k => headers.indexOf(k.toLowerCase());
+    let okCount = 0, errCount = 0;
+    for(let i = 1; i < lines.length; i++){
+      const cols = parseCSVLine(lines[i], sep);
+      const get = k => { const j = idx(k); return j >= 0 ? (cols[j] || '').trim() : ''; };
+      const nombre = get('nombre');
+      if(!nombre) continue;
+      const inv = get('invima');
+      const webRaw = get('visibleweb').toLowerCase();
+      const visibleWeb = webRaw === '' ? true : (webRaw === 'true' || webRaw === 'si' || webRaw === '1');
+      csvStatus.textContent = `Subiendo ${i} de ${lines.length - 1}: ${nombre}...`;
+      try{
+        const res = await apiPost({
+          action: 'saveProducto', id: null,
+          codigo: get('codigo'), nombre,
+          categoria: get('categoria'), proveedor: get('proveedor'),
+          etiqueta: get('etiqueta'),
+          costo: get('costo') || 0, precio: get('precio') || 0,
+          stock: get('stock') || 0, stockMin: get('stockmin') || 5,
+          vencimiento: get('vencimiento'),
+          invima: inv, notas: inv ? 'INVIMA: ' + inv : '',
+          imagen: fixImgUrl(get('imagen')),
+          visibleWeb
+        });
+        if(res && res.ok) okCount++; else errCount++;
+      }catch(_){ errCount++; }
+    }
+    csvStatus.textContent = `Listo: ${okCount} importados${errCount ? ', ' + errCount + ' con error' : ''}.`;
+    csvFile.value = '';
+    cargarTodo();
+  }catch(e){
+    csvStatus.textContent = 'Error: ' + e.message;
+  }finally{
+    btn.disabled = false; btn.textContent = 'Importar CSV';
+  }
+}
+
 function fixImgUrl(u){ u=String(u||'').trim(); const m=u.match(/\/d\/([a-zA-Z0-9_-]+)/)||u.match(/[?&]id=([a-zA-Z0-9_-]+)/); return (u.includes('drive.google.com')&&m)?'https://lh3.googleusercontent.com/d/'+m[1]:u; }
 function showTab(id, btn){ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active')); document.getElementById(id).classList.add('active'); if(btn) btn.classList.add('active'); }
 function openModal(id){ document.getElementById(id).classList.add('open'); }
@@ -536,7 +620,7 @@ function renderInv(){
   invTable.innerHTML='<tr><th>Producto</th><th>Código</th><th>INVIMA</th><th>Precio</th><th>Stock</th><th></th></tr>'+DB.inventario.map(p=>`<tr><td><b>${p.nombre}</b></td><td>${p.codigo||'-'}</td><td>${getInvima(p)||'-'}</td><td>${fmt(p.precio)}</td><td>${p.stock}</td><td><button class="btn btn-sm" onclick='editProd("${p.id}")'>Editar</button> <button class="btn btn-sm btn-danger" onclick='delProd("${p.id}")'>X</button></td></tr>`).join('');
 }
 function editProd(id){ const p=DB.inventario.find(x=>String(x.id)===String(id)); if(!p)return; pId.value=p.id; pCode.value=p.codigo||''; pNombre.value=p.nombre; pCat.value=p.categoria||''; pProv.value=p.proveedor||''; pEtiq.value=p.etiqueta||''; pCosto.value=p.costo; pPrecio.value=p.precio; pStock.value=p.stock; pMin.value=p.stockMin||5; pVenc.value=p.vencimiento||''; pInvima.value=getInvima(p); pImg.value=p.imagen||''; pWeb.value=(String(p.visibleWeb).toLowerCase()==='si'||p.visibleWeb===true)?'true':'false'; window.scrollTo(0,0); }
-function limpiarFormProd(){ pId.value=''; document.querySelectorAll('#inv input').forEach(i=>{if(i.id!=='pMin')i.value='';}); IMG_UPLOAD={base64:'',mime:''}; pPreview.style.display='none'; }
+function limpiarFormProd(){ pId.value=''; document.querySelectorAll('#inv input').forEach(i=>{if(i.id!=='pMin'&&i.id!=='csvFile')i.value='';}); IMG_UPLOAD={base64:'',mime:''}; pPreview.style.display='none'; }
 async function guardarProducto(){
   if(!pNombre.value.trim()) return alert('Falta nombre');
   const inv=pInvima.value.trim();
