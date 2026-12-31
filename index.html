@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Salud Al Natural · POS</title>
 <link rel="manifest" href="./pos-manifest.json">
-  <link rel="icon" href="./pos-icon.png">
+<link rel="icon" href="./pos-icon.png">
 <link rel="apple-touch-icon" href="./pos-icon.png">
-
 <meta name="theme-color" content="#4F7D6B">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
@@ -40,8 +39,6 @@
   .prod-item img { width: 100%; height: 95px; object-fit: cover; border-radius: 8px; background: #EFECE3; }
   .price { font-weight: 700; color: var(--primary-d); }
   .exp-red { color: var(--danger) !important; font-weight: 700; font-size: .78rem; }
-  .badge { display: inline-block; font-size: .68rem; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
-  .b-priv { background: #EFEBE9; color: #5D4037; }
   input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: #fff; font-size: .92rem; margin-top: 4px; }
   label { font-size: .82rem; font-weight: 600; color: var(--muted); display: block; margin-top: 8px; }
   .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
@@ -60,6 +57,7 @@
   .alert-stock { background: #FFF4E5; color: #9C5700; }
   .preview-img { width: 90px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; display: none; }
   .ticket { font-family: monospace; font-size: 12px; max-width: 300px; margin: auto; white-space: pre-wrap; }
+  .hold-chip { display: inline-flex; align-items: center; gap: 6px; background: #EFECE3; border: 1px solid var(--border); padding: 5px 9px; border-radius: 8px; font-size: .8rem; margin: 4px 4px 0 0; }
   @media print {
     body * { visibility: hidden; }
     #ticketPrintArea, #ticketPrintArea * { visibility: visible; }
@@ -75,7 +73,7 @@
     <label>Usuario</label><input id="loginUser" value="admin">
     <label>Clave</label><input id="loginPass" type="password" onkeydown="if(event.key==='Enter')login()">
     <button class="btn" style="width:100%" onclick="login()">Entrar</button>
-    <small style="display:block;margin-top:8px;color:var(--muted)">Admin inicial: <b>admin</b> / <b>1234</b> (cámbiala en Ajustes).</small>
+    <small style="display:block;margin-top:8px;color:var(--muted)">Admin inicial: <b>admin</b> / <b>1234</b></small>
   </div>
 </div>
 
@@ -107,23 +105,45 @@
     <div class="grid-pos">
       <div class="card">
         <div class="row">
-          <input id="posSearch" placeholder="Buscar o escanear código de barras + Enter..." oninput="renderPOS()" onkeydown="onScanEnter(event,'pos')">
+          <input id="posSearch" placeholder="Buscar o escanear código + Enter..." oninput="renderPOS()" onkeydown="onScanEnter(event,'pos')">
           <button class="btn btn-sm btn-accent" onclick="toggleCam('pos')">📷 Cámara</button>
         </div>
         <div id="cam-pos" style="margin-top:8px"></div>
         <div id="posGrid" class="prod-grid"></div>
       </div>
       <div class="card">
-        <h3>Carrito de Venta</h3>
-        <div id="cartList" style="margin-top:8px;max-height:240px;overflow-y:auto"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3>Carrito de Venta</h3>
+          <button class="btn btn-sm btn-accent" onclick="guardarTicketEnEspera()">Guardar ticket</button>
+        </div>
+        <div id="holdList" style="margin-top:6px"></div>
+        <div id="cartList" style="margin-top:8px;max-height:220px;overflow-y:auto"></div>
         <hr style="border:none;border-top:1px solid var(--border);margin:10px 0">
         <div class="row">
           <div><label>Cliente</label><input id="vCliente" placeholder="Mostrador"></div>
           <div><label>Teléfono</label><input id="vTel" placeholder="Opcional"></div>
         </div>
         <div class="row">
-          <div><label>Método</label><select id="vMetodo"><option>Efectivo</option><option>Nequi</option><option>Transferencia</option></select></div>
-          <div><label>Tipo</label><select id="vTipo" onchange="document.getElementById('abonoBox').style.display=this.value==='CREDITO'?'block':'none'"><option value="CONTADO">Contado</option><option value="CREDITO">Crédito / Abono</option></select></div>
+          <div>
+            <label>Método</label>
+            <select id="vMetodo" onchange="toggleSplitBox()">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Nequi">Nequi</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Mixto">Cuenta dividida (Efectivo + Transferencia)</option>
+            </select>
+          </div>
+          <div>
+            <label>Tipo</label>
+            <select id="vTipo" onchange="document.getElementById('abonoBox').style.display=this.value==='CREDITO'?'block':'none'">
+              <option value="CONTADO">Contado</option>
+              <option value="CREDITO">Crédito / Abono</option>
+            </select>
+          </div>
+        </div>
+        <div id="splitBox" class="row" style="display:none">
+          <div><label>Monto Efectivo (COP)</label><input id="vSplitEf" type="number" value="0" oninput="syncSplit('ef')"></div>
+          <div><label>Monto Transferencia/Nequi (COP)</label><input id="vSplitTr" type="number" value="0" oninput="syncSplit('tr')"></div>
         </div>
         <div id="abonoBox" style="display:none"><label>Abono inicial (COP)</label><input id="vAbono" type="number" value="0"></div>
         <label>Descuento (COP)</label><input id="vDesc" type="number" value="0" oninput="renderCart()">
@@ -138,7 +158,7 @@
       <h3>Agregar / Editar Producto</h3>
       <input type="hidden" id="pId">
       <div class="row">
-        <div><label>Código de barras</label><div style="display:flex;gap:6px"><input id="pCode" placeholder="Escanea o escribe" onkeydown="onScanEnter(event,'inv')"><button class="btn btn-sm btn-accent" onclick="toggleCam('inv')">📷</button></div></div>
+        <div><label>Código de barras</label><div style="display:flex;gap:6px"><input id="pCode" onkeydown="onScanEnter(event,'inv')"><button class="btn btn-sm btn-accent" onclick="toggleCam('inv')">📷</button></div></div>
         <div><label>Nombre *</label><input id="pNombre"></div>
         <div><label>Categoría</label><input id="pCat"></div>
         <div><label>Proveedor</label><select id="pProv"></select></div>
@@ -229,6 +249,14 @@
 
   <section id="cfg" class="tab">
     <div class="card">
+      <h3>WhatsApp de Pedidos (Tienda Web)</h3>
+      <div class="row">
+        <div><label>Número WhatsApp (con código país, ej. 573001234567)</label><input id="waCfg" placeholder="573000000000"></div>
+      </div>
+      <button class="btn" onclick="guardarWaCfg()">Guardar Número WhatsApp</button>
+    </div>
+
+    <div class="card">
       <h3>Encabezado de Impresión de Ticket (80mm)</h3>
       <div class="row">
         <div><label>Nombre negocio</label><input id="tNombre" value="Salud Al Natural"></div>
@@ -279,8 +307,8 @@
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbw-hFSnN85f7Khlx_5iDiNvgN1OBYmdF-VPSdcHJpiPYy38KvrR9gvXquUz6lgBqha4AA/exec';
 const fmt = n => '$' + Math.round(Number(n)||0).toLocaleString('es-CO');
-let DB = { inventario:[], ventas:[], abonos:[], compras:[], gastos:[], proveedores:[], cierres:[] };
-let CART = [], IMG_UPLOAD = { base64:'', mime:'' }, SESSION = null, QR = null;
+let DB = { inventario:[], ventas:[], abonos:[], compras:[], gastos:[], proveedores:[], cierres:[], config:{} };
+let CART = [], IMG_UPLOAD = { base64:'', mime:'' }, SESSION = null, QR = null, CURRENT_TOTAL = 0;
 
 function getUsers(){
   const saved = JSON.parse(localStorage.getItem('sn_users') || 'null');
@@ -290,6 +318,11 @@ function saveUsers(u){ localStorage.setItem('sn_users', JSON.stringify(u)); }
 function getTicketCfg(){
   return JSON.parse(localStorage.getItem('sn_ticket_cfg') || '{"nombre":"Salud Al Natural","nit":"","dir":"","pie":"Gracias por su compra"}');
 }
+function getWaCfg(){
+  return (DB.config && DB.config.whatsapp) || localStorage.getItem('sn_wa_phone') || '573000000000';
+}
+function getHolds(){ return JSON.parse(localStorage.getItem('sn_holds') || '[]'); }
+function saveHolds(h){ localStorage.setItem('sn_holds', JSON.stringify(h)); renderHolds(); }
 
 function login(){
   const u = document.getElementById('loginUser').value.trim();
@@ -302,14 +335,23 @@ function login(){
   const isAdmin = found.role === 'admin';
   document.getElementById('navCfg').style.display = isAdmin ? '' : 'none';
   if(!isAdmin) showTab('pos', document.querySelector('nav button'));
-  loadCfgUI(); cargarTodo();
+  loadCfgUI(); renderHolds(); cargarTodo();
 }
 function logout(){ SESSION = null; document.getElementById('loginScreen').classList.add('open'); }
 
 function loadCfgUI(){
   const c = getTicketCfg();
   tNombre.value = c.nombre||''; tNit.value = c.nit||''; tDir.value = c.dir||''; tPie.value = c.pie||'';
+  waCfg.value = getWaCfg();
   renderUsers();
+}
+async function guardarWaCfg(){
+  const phone = waCfg.value.replace(/\D/g,'');
+  if(!phone) return alert('Ingresa un número válido');
+  localStorage.setItem('sn_wa_phone', phone);
+  DB.config = Object.assign({}, DB.config, { whatsapp: phone });
+  try{ await apiPost({ action:'saveConfig', whatsapp: phone }); }catch(_){}
+  alert('WhatsApp actualizado');
 }
 function guardarTicketCfg(){
   localStorage.setItem('sn_ticket_cfg', JSON.stringify({ nombre:tNombre.value.trim(), nit:tNit.value.trim(), dir:tDir.value.trim(), pie:tPie.value.trim() }));
@@ -340,6 +382,44 @@ function renderUsers(){
 }
 function delUser(u){ saveUsers(getUsers().filter(x => x.user !== u)); renderUsers(); }
 
+function guardarTicketEnEspera(){
+  if(!CART.length) return alert('El carrito está vacío');
+  const holds = getHolds();
+  holds.push({ id: Date.now(), cliente: vCliente.value.trim() || 'Cliente', items: CART.slice() });
+  saveHolds(holds);
+  CART = []; vDesc.value = 0; vSplitEf.value = 0; vSplitTr.value = 0;
+  renderCart();
+}
+function recuperarHold(id){
+  const holds = getHolds();
+  const idx = holds.findIndex(h => String(h.id) === String(id));
+  if(idx === -1) return;
+  const h = holds[idx];
+  CART = h.items || [];
+  vCliente.value = h.cliente || '';
+  holds.splice(idx, 1);
+  saveHolds(holds);
+  renderCart();
+}
+function borrarHold(id){ saveHolds(getHolds().filter(h => String(h.id) !== String(id))); }
+function renderHolds(){
+  const holds = getHolds();
+  holdList.innerHTML = holds.map(h =>
+    `<span class="hold-chip"><b>${h.cliente}</b> (${(h.items||[]).length}) <button class="btn btn-sm" onclick="recuperarHold(${h.id})">Abrir</button> <button class="btn btn-sm btn-danger" onclick="borrarHold(${h.id})">x</button></span>`
+  ).join('');
+}
+
+function toggleSplitBox(){
+  const isMix = vMetodo.value === 'Mixto';
+  splitBox.style.display = isMix ? 'grid' : 'none';
+  if(isMix){ vSplitEf.value = CURRENT_TOTAL; vSplitTr.value = 0; }
+}
+function syncSplit(src){
+  const ef = Number(vSplitEf.value)||0, tr = Number(vSplitTr.value)||0;
+  if(src === 'ef') vSplitTr.value = Math.max(0, CURRENT_TOTAL - ef);
+  else vSplitEf.value = Math.max(0, CURRENT_TOTAL - tr);
+}
+
 function onScanEnter(e, ctx){
   if(e.key !== 'Enter') return;
   e.preventDefault();
@@ -350,7 +430,6 @@ function onScanEnter(e, ctx){
     if(p){ addToCart(p.id); e.target.value=''; renderPOS(); }
   }
 }
-
 async function toggleCam(ctx){
   const box = document.getElementById('cam-' + ctx);
   if(QR){ try{ await QR.stop(); }catch(_){} QR = null; box.innerHTML=''; return; }
@@ -361,9 +440,7 @@ async function toggleCam(ctx){
     if(ctx === 'pos'){
       const p = DB.inventario.find(x => String(x.codigo||x.id) === code);
       if(p) addToCart(p.id); else { posSearch.value = code; renderPOS(); }
-    } else {
-      pCode.value = code;
-    }
+    } else { pCode.value = code; }
   });
 }
 
@@ -385,7 +462,10 @@ async function cargarTodo(){
   try{
     const r=await fetch(API+'?action=all'); const d=await r.json();
     if(!d.ok) throw new Error(d.error);
-    DB=d; statusTxt.textContent='En línea'; renderAll();
+    DB=d;
+    if(DB.config && DB.config.whatsapp) localStorage.setItem('sn_wa_phone', DB.config.whatsapp);
+    waCfg.value = getWaCfg();
+    statusTxt.textContent='En línea'; renderAll();
   }catch(e){ statusTxt.textContent='Error'; }
 }
 
@@ -423,25 +503,33 @@ function renderPOS(){
 
 function addToCart(id){ const p=DB.inventario.find(x=>String(x.id)===String(id)); if(!p)return; const ex=CART.find(x=>x.id===id); if(ex)ex.qty++; else CART.push({id:p.id,nombre:p.nombre,precio:Number(p.precio)||0,qty:1}); renderCart(); }
 function renderCart(){
-  if(!CART.length){ cartList.innerHTML='<small>Vacío</small>'; vTotal.textContent='$0'; return; }
+  if(!CART.length){ cartList.innerHTML='<small>Vacío</small>'; CURRENT_TOTAL=0; vTotal.textContent='$0'; return; }
   let sub=0;
   cartList.innerHTML=CART.map((c,i)=>{ sub+=c.precio*c.qty; return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #eee"><span>${c.nombre} (${fmt(c.precio)}x${c.qty})</span><div><button class="btn btn-sm" onclick="CART[${i}].qty--;if(!CART[${i}].qty)CART.splice(${i},1);renderCart()">-</button><button class="btn btn-sm" onclick="CART[${i}].qty++;renderCart()">+</button></div></div>`; }).join('');
-  vTotal.textContent=fmt(Math.max(0,sub-(Number(vDesc.value)||0)));
+  CURRENT_TOTAL = Math.max(0, sub - (Number(vDesc.value)||0));
+  vTotal.textContent = fmt(CURRENT_TOTAL);
+  if(vMetodo.value === 'Mixto') syncSplit('ef');
 }
 
 function mostrarTicket(venta){
   const c = getTicketCfg();
   const lines = (venta.items||[]).map(i=>`${i.qty}x ${i.nombre.slice(0,18)} ${fmt(i.precio*i.qty)}`).join('\n');
-  ticketPrintArea.textContent = `${c.nombre}\n${c.nit?c.nit+'\n':''}${c.dir?c.dir+'\n':''}--------------------------------\nCliente: ${venta.cliente}\nPago: ${venta.metodoPago} (${venta.tipoVenta})\n--------------------------------\n${lines}\n--------------------------------\nTOTAL: ${fmt(venta.total)}\n\n${c.pie}`;
+  const pagoTxt = venta.metodoPago === 'Mixto'
+    ? `Mixto (Ef: ${fmt(venta.pagoEfectivo)} + Tr: ${fmt(venta.pagoTransferencia)})`
+    : `${venta.metodoPago} (${venta.tipoVenta})`;
+  ticketPrintArea.textContent = `${c.nombre}\n${c.nit?c.nit+'\n':''}${c.dir?c.dir+'\n':''}--------------------------------\nCliente: ${venta.cliente}\nPago: ${pagoTxt}\n--------------------------------\n${lines}\n--------------------------------\nTOTAL: ${fmt(venta.total)}\n\n${c.pie}`;
   openModal('modalTicket');
 }
 
 async function finalizarVenta(){
   if(!CART.length) return alert('Carrito vacío');
   const subtotal=CART.reduce((s,c)=>s+c.precio*c.qty,0), desc=Number(vDesc.value)||0, total=Math.max(0,subtotal-desc);
-  const payload={ action:'venta', cliente:vCliente.value||'Mostrador', telefono:vTel.value, items:CART.slice(), subtotal, descuento:desc, total, metodoPago:vMetodo.value, tipoVenta:vTipo.value, abonoInicial:Number(vAbono.value)||0 };
+  const metodo = vMetodo.value;
+  const ef = metodo==='Mixto' ? (Number(vSplitEf.value)||0) : (metodo==='Efectivo'?total:0);
+  const tr = metodo==='Mixto' ? (Number(vSplitTr.value)||0) : (metodo!=='Efectivo'?total:0);
+  const payload={ action:'venta', cliente:vCliente.value||'Mostrador', telefono:vTel.value, items:CART.slice(), subtotal, descuento:desc, total, metodoPago:metodo, pagoEfectivo:ef, pagoTransferencia:tr, tipoVenta:vTipo.value, abonoInicial:Number(vAbono.value)||0 };
   const res=await apiPost(payload);
-  if(res.ok){ mostrarTicket(payload); CART=[]; vDesc.value=0; vAbono.value=0; renderCart(); cargarTodo(); }
+  if(res.ok){ mostrarTicket(payload); CART=[]; vDesc.value=0; vAbono.value=0; vSplitEf.value=0; vSplitTr.value=0; renderCart(); cargarTodo(); }
 }
 
 function renderInv(){
@@ -468,14 +556,15 @@ function renderDev(){ devTable.innerHTML='<tr><th>Fecha</th><th>Cliente</th><th>
 async function devolver(ventaId){ if(confirm('¿Devolver?')){ await apiPost({action:'devolucion',ventaId}); cargarTodo(); } }
 function renderCierre(){
   const hoy=new Date().toISOString().slice(0,10), vHoy=DB.ventas.filter(v=>v.fecha===hoy&&v.estado!=='DEVUELTA');
-  const ef=vHoy.filter(v=>v.metodoPago==='Efectivo'&&v.tipoVenta==='CONTADO').reduce((s,v)=>s+Number(v.total),0);
+  const ef=vHoy.filter(v=>v.tipoVenta==='CONTADO').reduce((s,v)=>s+(v.metodoPago==='Mixto'?Number(v.pagoEfectivo||0):(v.metodoPago==='Efectivo'?Number(v.total||0):0)),0);
+  const tr=vHoy.filter(v=>v.tipoVenta==='CONTADO').reduce((s,v)=>s+(v.metodoPago==='Mixto'?Number(v.pagoTransferencia||0):(v.metodoPago!=='Efectivo'?Number(v.total||0):0)),0);
   const ab=DB.abonos.filter(a=>a.fecha===hoy).reduce((s,a)=>s+Number(a.monto),0);
   const gs=DB.gastos.filter(g=>g.fecha===hoy&&g.tipo==='GASTO').reduce((s,g)=>s+Number(g.monto),0);
-  window._ci={efEsp:ef+ab-gs,ab,gs};
-  cierreResumen.innerHTML=`<div class="kpi"><small>Efectivo Esperado</small><div>${fmt(window._ci.efEsp)}</div></div>`;
+  window._ci={efEsp:ef+ab-gs,tr,ab,gs};
+  cierreResumen.innerHTML=`<div class="kpi"><small>Efectivo Esperado</small><div>${fmt(window._ci.efEsp)}</div></div><div class="kpi"><small>Transfer/Nequi</small><div>${fmt(tr)}</div></div>`;
   ciTable.innerHTML='<tr><th>Fecha</th><th>Esperado</th><th>Real</th><th>Dif</th></tr>'+DB.cierres.slice().reverse().map(c=>`<tr><td>${c.fecha}</td><td>${fmt(c.efectivoEsperado)}</td><td>${fmt(c.efectivoReal)}</td><td>${fmt(c.diferencia)}</td></tr>`).join('');
 }
-async function hacerCierre(){ const real=Number(ciReal.value)||0, c=window._ci; await apiPost({action:'cierre',efectivoEsperado:c.efEsp,efectivoReal:real,abonos:c.ab,gastos:c.gs,diferencia:real-c.efEsp,notas:ciNotas.value}); cargarTodo(); }
+async function hacerCierre(){ const real=Number(ciReal.value)||0, c=window._ci; await apiPost({action:'cierre',efectivoEsperado:c.efEsp,efectivoReal:real,transferencia:c.tr,abonos:c.ab,gastos:c.gs,diferencia:real-c.efEsp,notas:ciNotas.value}); cargarTodo(); }
 function renderStats(){
   const g=DB.ventas.filter(v=>v.estado!=='DEVUELTA').reduce((s,v)=>s+Number(v.ganancia||0),0)-DB.gastos.filter(g=>g.tipo==='GASTO').reduce((s,g)=>s+Number(g.monto||0),0);
   statsGrid.innerHTML=`<div class="kpi"><small>Ganancia Neta Total</small><div>${fmt(g)}</div></div>`;
